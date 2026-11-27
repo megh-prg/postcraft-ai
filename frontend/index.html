@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PostCraft AI: Social Media Content Generator</title>
+  <link rel="stylesheet" href="styles.css?v=7" />
+  <!-- To serve the frontend separately from the API, set the API origin here, e.g.
+       <script>window.POSTCRAFT_API_BASE = "http://localhost:8000";</script> -->
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo"><span class="logo-mark" aria-hidden="true">✦</span> PostCraft <span class="muted">AI</span></div>
+    <div class="topbar-right">
+      <button id="mode-badge" class="badge checking" type="button" title="Click to re-check the AI connection">Checking connection…</button>
+      <button id="history-toggle" class="ghost" type="button" aria-controls="history" aria-expanded="false">History</button>
+    </div>
+  </header>
+
+  <div id="config-banner" class="banner" role="status" hidden></div>
+
+  <main class="layout">
+    <form id="brief" class="panel brief" autocomplete="off" novalidate>
+      <h1>Write once. Post everywhere.</h1>
+      <p class="muted small">Describe what you want to share and get native, platform-ready posts in seconds.</p>
+
+      <label for="f-topic"><span>What's the post about? <span class="req" aria-hidden="true">*</span></span></label>
+      <textarea id="f-topic" name="topic" rows="5" maxlength="3000" aria-required="true" aria-describedby="err-topic topic-count"
+        placeholder="e.g. We just launched a 10-minute meal-prep app for busy parents. Free for the first month. Key features: weekly plans, smart grocery lists."></textarea>
+      <div class="field-meta">
+        <p id="err-topic" class="field-error" hidden></p>
+        <span id="topic-count" class="char-hint">0 / 3,000</span>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="f-brand">Brand / author</label>
+          <input id="f-brand" name="brand" maxlength="200" placeholder="e.g. QuickPlate" />
+        </div>
+        <div class="field">
+          <label for="f-audience">Target audience</label>
+          <input id="f-audience" name="audience" maxlength="300" placeholder="e.g. working parents" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="tone">Tone</label>
+          <select name="tone" id="tone"></select>
+        </div>
+        <div class="field">
+          <label for="goal">Goal</label>
+          <select name="goal" id="goal"></select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-keywords">Keywords <span class="muted small">(comma separated)</span></label>
+        <input id="f-keywords" name="keywords" maxlength="300" placeholder="meal prep, healthy eating" />
+      </div>
+
+      <div class="field">
+        <label for="f-link">Link <span class="muted small">(optional)</span></label>
+        <input id="f-link" name="link" type="url" maxlength="500" placeholder="https://example.com" aria-describedby="err-link" />
+        <p id="err-link" class="field-error" hidden></p>
+      </div>
+
+      <fieldset aria-describedby="err-platforms">
+        <div class="legend-row">
+          <legend>Platforms <span id="platform-count" class="muted small"></span></legend>
+          <div class="bulk">
+            <button id="select-all" class="link-btn" type="button">Select all</button>
+            <span class="muted" aria-hidden="true">·</span>
+            <button id="deselect-all" class="link-btn" type="button">Deselect all</button>
+          </div>
+        </div>
+        <div id="platforms" class="chips"></div>
+        <p id="err-platforms" class="field-error" hidden></p>
+      </fieldset>
+
+      <fieldset class="settings">
+        <legend>Settings</legend>
+        <div class="toggles">
+          <label class="switch"><input type="checkbox" name="emojis" checked /> <span>Emojis</span></label>
+          <label class="switch"><input type="checkbox" name="hashtags" checked /> <span>Hashtags</span></label>
+          <label class="switch"><input type="checkbox" name="cta" checked /> <span>Include CTA</span></label>
+        </div>
+        <div class="variations" role="radiogroup" aria-label="Number of variations">
+          <span class="small">Variations</span>
+          <div class="segmented">
+            <label><input type="radio" name="variations" value="1" checked /><span>1</span></label>
+            <label><input type="radio" name="variations" value="2" /><span>2</span></label>
+            <label><input type="radio" name="variations" value="3" /><span>3</span></label>
+          </div>
+        </div>
+      </fieldset>
+
+      <button id="generate" class="primary generate" type="submit">
+        <span class="btn-spinner" aria-hidden="true"></span>
+        <span class="btn-label">Generate posts</span>
+        <kbd aria-hidden="true">Ctrl ↵</kbd>
+      </button>
+      <div id="form-error" class="alert" role="alert" hidden>
+        <strong class="alert-title">Couldn't generate posts</strong>
+        <span class="alert-body"></span>
+      </div>
+    </form>
+
+    <section class="results" aria-live="polite">
+      <div id="empty" class="empty">
+        <div class="empty-icon" aria-hidden="true">✦</div>
+        <h2>Your posts will appear here</h2>
+        <p class="muted">Fill in the brief and click Generate. Each post is written for that platform's format, length, and culture.</p>
+        <ul id="empty-preview" class="empty-preview" aria-label="Posts you'll get"></ul>
+      </div>
+      <div id="loading" class="loading" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="loading-text">Crafting your posts...</p>
+      </div>
+      <div id="cards" class="cards"></div>
+    </section>
+  </main>
+
+  <aside id="history" class="drawer" hidden aria-label="History">
+    <div class="drawer-head">
+      <h2>History</h2>
+      <button id="history-close" class="ghost small" type="button" aria-label="Close history">✕</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" aria-selected="true" data-tab="generations" type="button">Generations</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="saved" type="button">Saved posts</button>
+    </div>
+    <ul id="history-list" class="drawer-list"></ul>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+
+  <template id="card-tpl">
+    <article class="card">
+      <header class="card-head">
+        <span class="platform-icon" aria-hidden="true"></span>
+        <h3 class="platform-name"></h3>
+        <span class="status"></span>
+      </header>
+      <div class="variant-tabs" role="tablist" hidden></div>
+      <textarea class="post" spellcheck="true"></textarea>
+      <div class="meter" aria-hidden="true"><div class="meter-fill"></div></div>
+      <div class="count-row">
+        <span class="count"></span>
+        <span class="limit-warning" role="status"></span>
+      </div>
+      <div class="hashtags" hidden></div>
+      <p class="cta-line" hidden><strong>CTA:</strong> <span></span></p>
+      <div class="image-block">
+        <p class="image-idea"><strong>Image concept:</strong> <span></span></p>
+        <div class="image-frame" hidden>
+          <img alt="" />
+        </div>
+        <p class="image-error error small" role="alert" hidden></p>
+        <div class="image-actions">
+          <button class="ghost small act-copy-prompt" type="button" title="Copy a ready-to-paste prompt for a free image tool">Copy image prompt</button>
+          <button class="ghost small act-image" type="button">Generate image</button>
+          <a class="ghost small act-download" hidden download>Download</a>
+        </div>
+        <p class="free-hint muted small" hidden>Free option: paste the prompt into the Gemini app, Microsoft Designer or Canva to create the image with your own account.</p>
+      </div>
+      <footer class="card-foot">
+        <div class="actions">
+          <button class="ghost small act-copy" type="button">Copy</button>
+          <button class="ghost small act-regen" type="button">Regenerate</button>
+          <button class="ghost small act-apply" type="button" disabled>Apply</button>
+          <button class="primary-sm small act-save" type="button">Save</button>
+        </div>
+      </footer>
+      <details class="refine">
+        <summary>Refine with AI</summary>
+        <div class="refine-body">
+          <button class="chip small" data-refine="Make it shorter" type="button">Shorter</button>
+          <button class="chip small" data-refine="Make the hook punchier and more attention-grabbing" type="button">Punchier</button>
+          <button class="chip small" data-refine="Make it more professional" type="button">More formal</button>
+          <button class="chip small" data-refine="Make it more casual and fun" type="button">More casual</button>
+          <form class="refine-custom">
+            <input placeholder="Custom tweak, e.g. mention the free trial" maxlength="500" aria-label="Custom refinement instruction" />
+            <button class="ghost small" type="submit">Rewrite</button>
+          </form>
+        </div>
+      </details>
+    </article>
+  </template>
+
+  <template id="error-card-tpl">
+    <article class="card failed">
+      <header class="card-head">
+        <span class="platform-icon" aria-hidden="true"></span>
+        <h3 class="platform-name"></h3>
+        <span class="status">Failed</span>
+      </header>
+      <p class="error card-error"></p>
+      <button class="ghost small act-retry" type="button">Try again</button>
+    </article>
+  </template>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js?v=7" type="module"></script>
+</body>
+</html>

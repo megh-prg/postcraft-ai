@@ -1,0 +1,20 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# local data (database, generated images)
+backend/data/
+*.db
+
+# editor / tool folders
+.claude/
+.vscode/
+.idea/
